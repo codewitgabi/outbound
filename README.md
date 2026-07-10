@@ -76,6 +76,47 @@ FastAPI service backed by PostgreSQL via SQLAlchemy (async) and Alembic migratio
 
    A `200` response with the Postgres version confirms the app is connected to the database.
 
+## Running with Docker
+
+The stack (API + Postgres) can also be run via Docker Compose — no local Python/uv/Postgres install required.
+
+1. **Configure environment variables**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   `docker-compose.yml` overrides `DATABASE_URL` to point at the `db` service, so you only need to set the remaining values (`JWT_SECRET_KEY`, `ALLOWED_ORIGINS`, etc.) in `.env`.
+
+2. **Build and start the stack**
+
+   ```bash
+   docker compose up --build
+   ```
+
+   This starts a `postgres:16-alpine` container, waits for it to report healthy, then builds and starts the API container. The API's entrypoint (`entrypoint.sh`) runs `alembic upgrade head` before starting `uvicorn`, so the schema is always up to date on boot.
+
+3. **Verify**
+
+   ```bash
+   curl http://localhost:8000/health/db
+   ```
+
+4. **Common commands**
+
+   ```bash
+   docker compose up -d          # start in the background
+   docker compose logs -f api    # tail API logs
+   docker compose down           # stop and remove containers
+   docker compose down -v        # also wipe the Postgres volume
+   ```
+
+   To run a one-off Alembic command inside the container (e.g. generate a migration against the containerized DB):
+
+   ```bash
+   docker compose exec api alembic revision --autogenerate -m "describe the change"
+   ```
+
 ## Database migrations
 
 This project uses Alembic for schema migrations, configured for SQLAlchemy's async engine (`alembic/env.py` reads `DATABASE_URL` from `api.v1.utils.config.config`).
@@ -116,4 +157,7 @@ api/
 alembic/                 # Migration environment and versioned migrations
 ai/                       # AI-related modules
 main.py                   # FastAPI app entrypoint
+Dockerfile                # Multi-stage build (uv-managed venv) for the API
+docker-compose.yml        # API + Postgres for local/dev use
+entrypoint.sh              # Runs pending migrations, then starts uvicorn
 ```
