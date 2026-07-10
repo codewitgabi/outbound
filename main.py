@@ -35,6 +35,7 @@ from api.v1.routes import v1_router
 from api.v1.routes.health import health_router
 from api.v1.utils.config import config
 from api.v1.utils.logger import setup_logger
+from api.v1.utils.openapi import custom_openapi
 
 setup_logger()
 
@@ -52,6 +53,7 @@ app = FastAPI(
     version="1.0.0",
     swagger_ui_parameters={"defaultModelsExpandDepth": -1},
 )
+app.openapi = lambda: custom_openapi(app)
 
 # CORS middleware
 app.add_middleware(

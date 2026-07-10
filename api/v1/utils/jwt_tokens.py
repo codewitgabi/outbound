@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -14,12 +15,7 @@ def create_access_token(data: dict[str, Any]) -> str:
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=config.JWT_ACCESS_EXPIRE_MINUTES
     )
-    return _encode({**data, "exp": expire, "type": "access"})
-
-
-def create_refresh_token(data: dict[str, Any]) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(days=config.JWT_REFRESH_EXPIRE_DAYS)
-    return _encode({**data, "exp": expire, "type": "refresh"})
+    return _encode({**data, "exp": expire, "type": "access", "jti": str(uuid.uuid4())})
 
 
 def decode_token(token: str) -> dict[str, Any]:

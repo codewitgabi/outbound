@@ -9,9 +9,7 @@ from alembic import context
 
 from api.database import Base
 from api.v1.utils.config import config as app_config
-
-# import model modules here so they register on Base.metadata before autogenerate runs
-# from api.v1.models import user  # noqa: F401
+from api.v1 import models
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

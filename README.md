@@ -32,11 +32,11 @@ FastAPI service backed by PostgreSQL via SQLAlchemy (async) and Alembic migratio
    |---|---|
    | `PORT` | Port the API listens on (default `8000`) |
    | `DATABASE_URL` | Async Postgres DSN, e.g. `postgresql+asyncpg://user:pass@localhost:5432/outbound` |
-   | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_TIMEOUT` | SQLAlchemy connection pool tuning |
+   | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | SQLAlchemy connection pool tuning |
    | `ALLOWED_ORIGINS` | Comma-separated CORS origins |
    | `JWT_SECRET_KEY` | Secret used to sign JWTs — set a strong value, never commit it |
    | `JWT_ALGORITHM` | JWT signing algorithm (default `HS256`) |
-   | `JWT_ACCESS_EXPIRE_MINUTES` / `JWT_REFRESH_EXPIRE_DAYS` | Token lifetimes |
+   | `JWT_ACCESS_EXPIRE_MINUTES` | Access token lifetime, in minutes |
 
    Never commit `.env` — it's already covered by `.gitignore`.
 
@@ -148,12 +148,13 @@ api/
   database.py           # SQLAlchemy async engine, session factory, Base
   response.py            # Shared response helpers
   v1/
+    dependencies/          # Reusable FastAPI dependencies (e.g. auth guards)
     middlewares/          # Error handlers, request logging
     models/               # SQLAlchemy ORM models
     routes/               # FastAPI routers
     schemas/              # Pydantic request/response schemas
-    services/             # Business logic
-    utils/                 # Config, logging, JWT helpers
+    services/             # Business logic, one class instance exported per file
+    utils/                 # Config, logging, JWT, password hashing helpers
 alembic/                 # Migration environment and versioned migrations
 ai/                       # AI-related modules
 main.py                   # FastAPI app entrypoint
