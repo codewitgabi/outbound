@@ -141,6 +141,28 @@ This project uses Alembic for schema migrations, configured for SQLAlchemy's asy
   uv run alembic downgrade -1
   ```
 
+## AI engine
+
+`ai/engine.py` exposes a single `ai_engine` instance (`from ai import ai_engine`) for text generation. It tries **Gemini first**; on any failure it transparently falls back to **OpenAI**. If both fail, it raises `ai.AIEngineError`.
+
+```python
+from ai import ai_engine, AIEngineError
+
+try:
+    text = await ai_engine.generate_text("Summarize this ticket", system_instruction="Be concise.")
+except AIEngineError:
+    ...  # both providers failed
+```
+
+Configure via `.env`:
+
+| Variable | Description |
+|---|---|
+| `GEMINI_API_KEY` | Gemini API key (primary provider) |
+| `GEMINI_MODEL` | Gemini model name (default `gemini-2.0-flash`) |
+| `OPENAI_API_KEY` | OpenAI API key (fallback provider) |
+| `OPENAI_MODEL` | OpenAI model name (default `gpt-4.1-mini`) |
+
 ## Project structure
 
 ```
@@ -156,7 +178,7 @@ api/
     services/             # Business logic, one class instance exported per file
     utils/                 # Config, logging, JWT, password hashing helpers
 alembic/                 # Migration environment and versioned migrations
-ai/                       # AI-related modules
+ai/                       # AI engine: Gemini primary, OpenAI fallback (see "AI engine" above)
 main.py                   # FastAPI app entrypoint
 Dockerfile                # Multi-stage build (uv-managed venv) for the API
 docker-compose.yml        # API + Postgres for local/dev use
