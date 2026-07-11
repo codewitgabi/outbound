@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Outbound — Trip Assistant</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #FAF9F6;
+    --bg-inset: #F4F3EE;
+    --surface: #FFFFFF;
+    --border: #E7E5DE;
+    --border-strong: #D8D6CC;
+    --text: #2B2A27;
+    --text-muted: #83827A;
+    --text-faint: #A9A79C;
+    --accent: #C96442;
+    --accent-hover: #B4552F;
+    --accent-subtle: #F5E4DB;
+    --accent-text: #8A3F23;
+    --ok: #3D8B5F;
+    --ok-subtle: #E3F1E8;
+    --err: #C34A3E;
+    --err-subtle: #FBEAE8;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 8px rgba(0,0,0,.03);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #262624;
+      --bg-inset: #201F1D;
+      --surface: #2E2D2A;
+      --border: #3D3B37;
+      --border-strong: #4A4844;
+      --text: #EDECE6;
+      --text-muted: #9C9A92;
+      --text-faint: #706E67;
+      --accent: #D97757;
+      --accent-hover: #E28563;
+      --accent-subtle: #3D2C24;
+      --accent-text: #E8A688;
+      --ok: #5BAF82;
+      --ok-subtle: #1E2E24;
+      --err: #E08277;
+      --err-subtle: #332120;
+      --shadow: 0 1px 2px rgba(0,0,0,.2), 0 2px 12px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    overflow: hidden;
+  }
+  ::selection { background: var(--accent-subtle); }
+
+  /* ---------- Sidebar ---------- */
+  aside {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--bg-inset);
+    border-right: 1px solid var(--border);
+    padding: 18px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .brand span { font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+  .section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--text-faint); margin-bottom: 8px;
+  }
+  label { display: block; font-size: 12px; color: var(--text-muted); margin: 10px 0 4px; }
+  label:first-child { margin-top: 0; }
+  input[type="text"], input[type="password"], input:not([type]) {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .12s, border-color .12s, transform .05s;
+  }
+  button:hover { background: var(--bg-inset); border-color: var(--text-faint); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-muted); padding: 5px 8px; }
+  button.ghost:hover { background: var(--bg-inset); color: var(--text); }
+  button.small { padding: 5px 10px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .status-line { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+  .status-line.ok { color: var(--ok); }
+  .status-line.err { color: var(--err); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 500; color: var(--text-muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 4px 9px; border-radius: 999px;
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
+  .badge.on { color: var(--ok); border-color: var(--ok-subtle); background: var(--ok-subtle); }
+  .badge.on .dot { background: var(--ok); }
+  code.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px; color: var(--text-muted); word-break: break-all;
+  }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  header h1 { font-size: 14.5px; font-weight: 600; margin: 0; }
+  header .sub { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 0 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .thread { width: 100%; max-width: 720px; padding: 0 24px; display: flex; flex-direction: column; gap: 14px; }
+
+  .msg { display: flex; animation: rise .18s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .msg.user { justify-content: flex-end; }
+  .msg .bubble {
+    max-width: 78%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .bubble { background: var(--accent-subtle); color: var(--accent-text); border-bottom-right-radius: 4px; }
+  .msg.assistant .bubble { background: transparent; color: var(--text); padding: 4px 0; max-width: 100%; }
+
+  .system-note {
+    align-self: center;
+    font-size: 11.5px;
+    color: var(--text-faint);
+    padding: 2px 0;
+  }
+
+  /* Tool activity row — compact, expandable, updates in place */
+  .tool-row {
+    display: flex; flex-direction: column;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 10px;
+    font-size: 13px;
+    overflow: hidden;
+    animation: rise .18s ease-out;
+  }
+  .tool-row .head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    color: var(--text-muted);
+  }
+  .tool-row .head:hover { background: var(--bg-inset); }
+  .tool-row .icon { flex-shrink: 0; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; }
+  .tool-row .icon svg { width: 14px; height: 14px; }
+  .tool-row .label { flex: 1; color: var(--text); }
+  .tool-row .label .verb { color: var(--text-muted); font-weight: 400; }
+  .tool-row .chevron { transition: transform .15s; color: var(--text-faint); }
+  .tool-row.open .chevron { transform: rotate(90deg); }
+  .tool-row .detail { display: none; padding: 0 12px 10px 37px; }
+  .tool-row.open .detail { display: block; }
+  .tool-row pre {
+    margin: 0; font-size: 11.5px; line-height: 1.5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--text-muted);
+    background: var(--bg-inset);
+    border-radius: 6px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .tool-row.pending .icon { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .tool-row.ok .icon { color: var(--ok); }
+  .tool-row.warn .icon { color: var(--accent); }
+  .tool-row.err .icon { color: var(--err); }
+
+  /* Thinking indicator — transient, replaces itself */
+  .thinking {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--text-muted);
+    padding: 4px 0;
+    align-self: flex-start;
+  }
+  .thinking .dots { display: inline-flex; gap: 3px; }
+  .thinking .dots span {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--text-faint);
+    animation: bounce 1.1s infinite ease-in-out;
+  }
+  .thinking .dots span:nth-child(2) { animation-delay: .15s; }
+  .thinking .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-3px); opacity: 1; } }
+
+  /* Field suggestions */
+  .suggestion { display: flex; flex-direction: column; gap: 8px; align-self: flex-start; max-width: 100%; }
+  .suggestion .label { font-size: 12px; color: var(--text-muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+    padding: 6px 13px; border-radius: 999px; font-size: 13px; cursor: pointer;
+    transition: all .12s;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Proposal card */
+  .proposal-card {
+    align-self: flex-start; width: 100%; max-width: 460px;
+    border: 1px solid var(--border-strong); border-radius: 14px;
+    background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
+    animation: rise .2s ease-out;
+  }
+  .proposal-card .top { padding: 14px 16px 4px; display: flex; align-items: center; gap: 8px; }
+  .proposal-card .top .icon { color: var(--accent); }
+  .proposal-card .top .title { font-size: 13.5px; font-weight: 600; }
+  .proposal-card .fields { padding: 8px 16px 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+  .proposal-card .fields dt { font-size: 12px; color: var(--text-faint); }
+  .proposal-card .fields dd { font-size: 13px; margin: 0; color: var(--text); }
+  .proposal-card .actions { display: flex; gap: 8px; padding: 0 16px 16px; }
+  .proposal-card .actions button { flex: 1; }
+  .proposal-card .actions button.confirm { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .proposal-card .actions button.confirm:hover { filter: brightness(1.08); }
+  .proposal-card .actions button.reject { background: transparent; color: var(--err); border-color: var(--border-strong); }
+  .proposal-card .actions button.reject:hover { background: var(--err-subtle); border-color: var(--err); }
+  .proposal-card .resolved-pill {
+    margin: 0 16px 16px; font-size: 12px; padding: 6px 10px; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .proposal-card .resolved-pill.confirmed { background: var(--ok-subtle); color: var(--ok); }
+  .proposal-card .resolved-pill.rejected { background: var(--err-subtle); color: var(--err); }
+
+  /* Itinerary card */
+  .itinerary-card {
+    align-self: flex-start; width: 100%; max-width: 560px;
+    border: 1px solid var(--border-strong); border-radius: 14px;
+    background: var(--surface); box-shadow: var(--shadow); padding: 14px 16px;
+    animation: rise .2s ease-out;
+  }
+  .itinerary-card .top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--accent); font-weight: 600; font-size: 13.5px; }
+  .itinerary-card .body { font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; color: var(--text); }
+
+  .error-note {
+    align-self: flex-start; display: flex; gap: 8px; align-items: flex-start;
+    background: var(--err-subtle); color: var(--err); border-radius: 10px;
+    padding: 10px 13px; font-size: 13px; max-width: 78%;
+  }
+
+  /* ---------- Composer ---------- */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 14px 24px 18px;
+    display: flex; justify-content: center;
+    flex-shrink: 0;
+  }
+  .composer {
+    width: 100%; max-width: 720px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 14px; padding: 6px 6px 6px 16px;
+    box-shadow: var(--shadow);
+  }
+  .composer input {
+    flex: 1; border: none; background: transparent; font-size: 14px;
+    padding: 8px 0; outline: none; color: var(--text);
+  }
+  .composer button.send {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    width: 34px; height: 34px; border-radius: 10px; padding: 0;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .composer button.send:disabled { background: var(--border-strong); border-color: var(--border-strong); }
+
+  /* ---------- Dev drawer ---------- */
+  #devDrawer {
+    position: fixed; right: 0; top: 0; bottom: 0; width: 380px;
+    background: var(--bg-inset); border-left: 1px solid var(--border);
+    transform: translateX(100%); transition: transform .2s ease;
+    display: flex; flex-direction: column; z-index: 20;
+  }
+  #devDrawer.open { transform: translateX(0); }
+  #devDrawer .head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  #devDrawer .head span { font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+  #rawLog {
+    flex: 1; margin: 0; padding: 12px 14px; overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    color: var(--text-muted); white-space: pre-wrap; word-break: break-word;
+  }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.15); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 19; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+
+<aside>
+  <div>
+    <div class="brand"><span class="dot"></span><span>Outbound Trip Assistant</span></div>
+  </div>
+
+  <div>
+    <div class="section-title">Connection</div>
+    <label for="baseUrl">API base URL</label>
+    <input id="baseUrl" value="http://localhost:8000" />
+  </div>
+
+  <div>
+    <div class="section-title">Account</div>
+    <label for="email">Email</label>
+    <input id="email" value="tester@example.com" />
+    <label for="password">Password</label>
+    <input id="password" type="password" value="testpass123" />
+    <div class="row" style="margin-top:10px">
+      <button id="signupBtn">Sign up</button>
+      <button id="loginBtn" class="primary">Log in</button>
+    </div>
+    <div id="authStatus" class="status-line">Not authenticated</div>
+  </div>
+
+  <div>
+    <div class="section-title">Session</div>
+    <div id="tripBadge" class="badge"><span class="dot"></span>No active trip</div>
+    <div style="margin-top:10px">
+      <button id="newTripBtn" class="small">New trip session</button>
+    </div>
+  </div>
+
+  <div style="margin-top:auto">
+    <button id="devToggleBtn" class="ghost small" style="width:100%">Show raw events ▸</button>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div>
+      <h1>Plan a trip</h1>
+      <div class="sub">Everything here goes through the same chat the AI uses — nothing is written until you confirm.</div>
+    </div>
+  </header>
+
+  <div id="log"><div class="thread" id="thread"></div></div>
+
+  <footer>
+    <div class="composer">
+      <input id="messageInput" placeholder="I want to plan a trip to Nigeria..." autocomplete="off" />
+      <button id="sendBtn" class="send" title="Send">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+      </button>
+    </div>
+  </footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<div id="devDrawer">
+  <div class="head"><span>Raw SSE events</span><button class="ghost small" id="devCloseBtn">Close</button></div>
+  <pre id="rawLog"></pre>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { token: null, tripId: null };
+const pendingToolCalls = new Map(); // tool_call id -> {name, arguments}
+const toolRowEls = new Map(); // tool_call id -> DOM row
+let thinkingEl = null;
+
+const ICONS = {
+  verify_location: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  stage_proposal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><rect x="5" y="6" width="14" height="15" rx="2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg>',
+  confirm_proposal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12 11 14.5 16 9"/></svg>',
+  reject_proposal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>',
+  default: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>',
+};
+
+const TOOL_VERBS = {
+  verify_location: { pending: "Checking", done: "Checked" },
+  stage_proposal: { pending: "Preparing proposal", done: "Proposal staged" },
+  confirm_proposal: { pending: "Applying proposal", done: "Proposal applied" },
+  reject_proposal: { pending: "Discarding proposal", done: "Proposal discarded" },
+};
+
+function icon(name) { return ICONS[name] || ICONS.default; }
+
+function thread() { return $("thread"); }
+
+function scrollLog() {
+  const log = $("log");
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendRaw(line) {
+  const el = $("rawLog");
+  el.textContent += line + "\n\n";
+  el.scrollTop = el.scrollHeight;
+}
+
+function addBubble(role, text) {
+  clearThinking();
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  div.appendChild(bubble);
+  thread().appendChild(div);
+  scrollLog();
+}
+
+function addSystemNote(text) {
+  const div = document.createElement("div");
+  div.className = "system-note";
+  div.textContent = text;
+  thread().appendChild(div);
+  scrollLog();
+}
+
+function showThinking(label) {
+  if (!thinkingEl) {
+    thinkingEl = document.createElement("div");
+    thinkingEl.className = "thinking";
+    thinkingEl.innerHTML = `<span class="label"></span><span class="dots"><span></span><span></span><span></span></span>`;
+    thread().appendChild(thinkingEl);
+  }
+  thinkingEl.querySelector(".label").textContent = label;
+  scrollLog();
+}
+
+function clearThinking() {
+  if (thinkingEl) { thinkingEl.remove(); thinkingEl = null; }
+}
+
+function toolLabel(name, phase, detail) {
+  const verbs = TOOL_VERBS[name] || { pending: `Calling ${name}`, done: `${name} finished` };
+  const verb = phase === "pending" ? verbs.pending : verbs.done;
+  return detail ? `<span class="verb">${verb}</span> ${escapeHtml(detail)}` : `<span class="verb">${verb}</span>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function addToolRow(id, name, args) {
+  clearThinking();
+  const row = document.createElement("div");
+  row.className = "tool-row pending";
+  const detailText = args && args.query ? args.query : "";
+  row.innerHTML = `
+    <div class="head">
+      <span class="icon">${icon(name)}</span>
+      <span class="label">${toolLabel(name, "pending", detailText)}</span>
+      <span class="chevron">▸</span>
+    </div>
+    <div class="detail"><pre></pre></div>`;
+  row.querySelector(".head").onclick = () => row.classList.toggle("open");
+  row.querySelector(".detail pre").textContent = JSON.stringify(args, null, 2);
+  thread().appendChild(row);
+  toolRowEls.set(id, { row, name, args });
+  scrollLog();
+  return row;
+}
+
+function resolveToolRow(id, result) {
+  const entry = toolRowEls.get(id);
+  if (!entry) return;
+  const { row, name, args } = entry;
+  row.classList.remove("pending");
+
+  let outcome = "ok";
+  let detail = "";
+  if (result && result.error) {
+    outcome = "err";
+  } else if (name === "verify_location") {
+    if (result.status === "verified") { detail = result.matches[0] ? `${result.matches[0].city}, ${result.matches[0].country}` : ""; }
+    else if (result.status === "ambiguous") { outcome = "warn"; detail = `${result.matches.length} matches for "${result.query}"`; }
+    else { outcome = "warn"; detail = `no match for "${result.query}"`; }
+  } else if (name === "stage_proposal") {
+    detail = "ready for review";
+  } else if (name === "confirm_proposal") {
+    detail = "trip updated";
+  } else if (name === "reject_proposal") {
+    detail = "";
+  }
+
+  row.classList.add(outcome);
+  row.querySelector(".label").innerHTML = toolLabel(name, "done", detail);
+  const pre = row.querySelector(".detail pre");
+  pre.textContent = JSON.stringify({ arguments: args, result }, null, 2);
+}
+
+function addFieldSuggestion(data) {
+  clearThinking();
+  const wrap = document.createElement("div");
+  wrap.className = "suggestion";
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = data.select === "multiple" ? "Pick one or more:" : "Pick one:";
+  wrap.appendChild(label);
+
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  const selected = new Set();
+
+  (data.options || []).forEach((opt) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = opt.label;
+    chip.onclick = () => {
+      if (data.select === "multiple") {
+        chip.classList.toggle("selected");
+        selected.has(opt.value) ? selected.delete(opt.value) : selected.add(opt.value);
+      } else {
+        [...chips.children].forEach((b) => b.classList.remove("selected"));
+        chip.classList.add("selected");
+        selected.clear();
+        selected.add(opt.value);
+      }
+      $("messageInput").value = [...selected].join(", ");
+      $("messageInput").focus();
+    };
+    chips.appendChild(chip);
+  });
+  wrap.appendChild(chips);
+  thread().appendChild(wrap);
+  scrollLog();
+}
+
+const FIELD_LABELS = {
+  destinations: "Destinations", start_date: "Dates", end_date: null, travelers: "Travelers",
+  budget: "Budget", currency: "Currency", name: "Name", origin: "From", preferences: "Preferences",
+};
+
+function formatProposalFields(fields) {
+  const out = [];
+  const shown = new Set();
+  for (const key of Object.keys(fields)) {
+    if (shown.has(key) || FIELD_LABELS[key] === null) continue;
+    let label = FIELD_LABELS[key] || key;
+    let value;
+    if (key === "start_date" || key === "end_date") {
+      value = [fields.start_date, fields.end_date].filter(Boolean).join(" → ");
+      shown.add("start_date"); shown.add("end_date");
+      label = "Dates";
+    } else if (Array.isArray(fields[key])) {
+      value = fields[key].join(", ");
+      shown.add(key);
+    } else {
+      value = String(fields[key]);
+      shown.add(key);
+    }
+    if (value) out.push([label, value]);
+  }
+  return out;
+}
+
+function addProposal(data) {
+  clearThinking();
+  const wrap = document.createElement("div");
+  wrap.className = "proposal-card";
+  wrap.dataset.proposalId = data.proposal_id;
+
+  const rows = formatProposalFields(data.proposed_fields)
+    .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`)
+    .join("");
+
+  wrap.innerHTML = `
+    <div class="top">
+      <span class="icon">${icon("stage_proposal")}</span>
+      <span class="title">Proposal for your review</span>
+    </div>
+    <dl class="fields">${rows}</dl>
+    <div class="actions">
+      <button class="confirm">Confirm</button>
+      <button class="reject">Reject</button>
+    </div>`;
+
+  wrap.querySelector(".confirm").onclick = () => sendChatMessage("Yes, please confirm this proposal.");
+  wrap.querySelector(".reject").onclick = () => sendChatMessage("No, please reject this proposal — I'd like to change something.");
+
+  thread().appendChild(wrap);
+  scrollLog();
+}
+
+function resolveProposalCard(proposalId, outcome) {
+  const wrap = [...document.querySelectorAll(".proposal-card")].find(
+    (el) => el.dataset.proposalId === proposalId && el.querySelector(".actions")
+  );
+  if (!wrap) return;
+  const actions = wrap.querySelector(".actions");
+  actions.remove();
+  const pill = document.createElement("div");
+  pill.className = "resolved-pill " + outcome;
+  pill.textContent = outcome === "confirmed" ? "✓ Confirmed and applied" : "✕ Rejected";
+  wrap.appendChild(pill);
+}
+
+function addItinerary(summary) {
+  clearThinking();
+  const wrap = document.createElement("div");
+  wrap.className = "itinerary-card";
+  wrap.innerHTML = `<div class="top">${icon("stage_proposal")} Draft itinerary</div><div class="body"></div>`;
+  wrap.querySelector(".body").textContent = summary;
+  thread().appendChild(wrap);
+  scrollLog();
+}
+
+function addError(message) {
+  clearThinking();
+  const div = document.createElement("div");
+  div.className = "error-note";
+  div.textContent = message;
+  thread().appendChild(div);
+  scrollLog();
+}
+
+function setAuthStatus(text, ok) {
+  const el = $("authStatus");
+  el.textContent = text;
+  el.className = "status-line " + (ok ? "ok" : "");
+}
+
+function setTripBadge() {
+  const badge = $("tripBadge");
+  if (state.tripId) {
+    badge.classList.add("on");
+    badge.innerHTML = `<span class="dot"></span>Trip ${state.tripId.slice(0, 8)}…`;
+  } else {
+    badge.classList.remove("on");
+    badge.innerHTML = `<span class="dot"></span>No active trip`;
+  }
+}
+
+async function authRequest(path, body) {
+  const base = $("baseUrl").value.replace(/\/$/, "");
+  const resp = await fetch(`${base}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await resp.json();
+  appendRaw(`auth/${path} → ${resp.status}\n${JSON.stringify(data, null, 2)}`);
+  return { ok: resp.ok, data };
+}
+
+$("signupBtn").onclick = async () => {
+  const email = $("email").value, password = $("password").value;
+  const { ok, data } = await authRequest("signup", { email, password });
+  setAuthStatus(ok ? "Signed up — now log in" : `Signup failed: ${data.message}`, ok);
+};
+
+$("loginBtn").onclick = async () => {
+  const email = $("email").value, password = $("password").value;
+  const { ok, data } = await authRequest("login", { email, password });
+  if (ok) {
+    state.token = data.data.access_token;
+    setAuthStatus("Authenticated", true);
+  } else {
+    setAuthStatus(`Login failed: ${data.message}`, false);
+  }
+};
+
+$("newTripBtn").onclick = () => {
+  state.tripId = null;
+  setTripBadge();
+  addSystemNote("New session — your next message starts a fresh trip");
+};
+
+$("devToggleBtn").onclick = () => {
+  $("devDrawer").classList.add("open");
+  $("scrim").classList.add("open");
+};
+$("devCloseBtn").onclick = closeDrawer;
+$("scrim").onclick = closeDrawer;
+function closeDrawer() {
+  $("devDrawer").classList.remove("open");
+  $("scrim").classList.remove("open");
+}
+
+async function sendMessage() {
+  const text = $("messageInput").value.trim();
+  if (!text) return;
+  $("messageInput").value = "";
+  await sendChatMessage(text);
+}
+
+async function sendChatMessage(text) {
+  if (!text) return;
+  if (!state.token) {
+    addError("Not authenticated — log in first.");
+    return;
+  }
+  addBubble("user", text);
+  showThinking("Thinking");
+  $("sendBtn").disabled = true;
+
+  const base = $("baseUrl").value.replace(/\/$/, "");
+  const body = { message: text };
+  if (state.tripId) body.trip_id = state.tripId;
+
+  let resp;
+  try {
+    resp = await fetch(`${base}/api/v1/ai/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.token}` },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    clearThinking();
+    addError(`Request failed: ${err}`);
+    $("sendBtn").disabled = false;
+    return;
+  }
+
+  if (!resp.ok || !resp.body) {
+    clearThinking();
+    const errBody = await resp.text();
+    addError(`HTTP ${resp.status}: ${errBody}`);
+    $("sendBtn").disabled = false;
+    return;
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep;
+    while ((sep = buffer.indexOf("\n\n")) !== -1) {
+      handleSseFrame(buffer.slice(0, sep));
+      buffer = buffer.slice(sep + 2);
+    }
+  }
+
+  clearThinking();
+  $("sendBtn").disabled = false;
+}
+
+function handleSseFrame(raw) {
+  let eventType = "message";
+  let dataStr = "";
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("event:")) eventType = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+  }
+  let data;
+  try { data = JSON.parse(dataStr); } catch { data = dataStr; }
+  appendRaw(`${eventType}\n${JSON.stringify(data, null, 2)}`);
+
+  switch (eventType) {
+    case "status": {
+      const labels = {
+        thinking: "Thinking",
+        calling_model: "Thinking",
+        verifying_location: `Checking "${data.detail || ""}"`,
+        proposing: "Preparing proposal",
+        trip_started: null,
+      };
+      if (data.state === "trip_started" && data.detail) {
+        const match = /Started trip ([0-9a-f-]+)/.exec(data.detail);
+        if (match) { state.tripId = match[1]; setTripBadge(); }
+        break;
+      }
+      const label = labels[data.state] ?? data.detail ?? data.state;
+      if (label) showThinking(label);
+      break;
+    }
+    case "tool_call":
+      pendingToolCalls.set(data.id, { name: data.name, arguments: data.arguments });
+      addToolRow(data.id, data.name, data.arguments);
+      break;
+    case "tool_result": {
+      resolveToolRow(data.id, data.result);
+      const call = pendingToolCalls.get(data.id);
+      if (call && (call.name === "confirm_proposal" || call.name === "reject_proposal")) {
+        resolveProposalCard(call.arguments.proposal_id, call.name === "confirm_proposal" ? "confirmed" : "rejected");
+      }
+      break;
+    }
+    case "field_suggestion":
+      addFieldSuggestion(data);
+      break;
+    case "message":
+      addBubble("assistant", data.text);
+      if (data.trip_id) { state.tripId = data.trip_id; setTripBadge(); }
+      break;
+    case "proposal":
+      if (data.trip_id) { state.tripId = data.trip_id; setTripBadge(); }
+      addProposal(data);
+      break;
+    case "trip_updated":
+      break; // reflected via the confirm_proposal tool row + itinerary card
+    case "itinerary":
+      addItinerary(data.summary);
+      break;
+    case "error":
+      addError(data.message || "Something went wrong.");
+      break;
+    case "done":
+      break;
+  }
+}
+
+$("sendBtn").onclick = sendMessage;
+$("messageInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+</script>
+</body>
+</html>
