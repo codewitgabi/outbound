@@ -2,6 +2,8 @@
 
 FastAPI service backed by PostgreSQL via SQLAlchemy (async) and Alembic migrations.
 
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for design rationale, scaling notes, and answers to the assessment's technical review questions.
+
 ## Prerequisites
 
 - Python >= 3.13
@@ -198,14 +200,14 @@ The `Trip` is the central object (`api/v1/models/trip.py`). Lifecycle: `draft �
 - Every tool call is logged to `trip_events` (input, output, provider) as an audit trail, regardless of which tool it was.
 - SSE event types: `status` (what the agent is doing right now), `tool_call`, `tool_result`, `field_suggestion`, `message` (the agent's reply — sent as one complete event, not token-streamed), `proposal`, `trip_updated`, `itinerary`, `error`, `done`.
 
-### Manual testing: `tools/trip_chat_tester.html`
+### Manual testing: `script/trip_chat_tester.html`
 
 A self-contained, dependency-free HTML page for exercising the chat flow by hand — signup/login, send messages, watch every SSE event render live, click through `field_suggestion` options, and confirm/reject proposals. The Confirm/Reject buttons don't call any API directly — they just send a plain chat message ("Yes, please confirm this proposal.") on your behalf, exactly like typing it yourself, since that's genuinely how confirmation works now.
 
 1. Start the API (`uv run uvicorn main:app --reload` or `docker compose up`).
 2. Serve the tester over HTTP so its origin isn't blocked by CORS (opening it as a bare `file://` page usually won't work):
    ```bash
-   cd tools && python -m http.server 5500
+   cd script && python -m http.server 5500
    ```
    Then open `http://localhost:5500/trip_chat_tester.html`.
 3. Make sure that origin is allowed — set `ALLOWED_ORIGINS=http://localhost:5500` in `.env` (or `*` for local testing only), then restart the API.
@@ -254,7 +256,7 @@ ai/
   tools/                   # Tool schema + adapters, trip-agent tool implementations
   agent/                   # System prompt + orchestration loop (ai/agent/orchestrator.py)
 tests/                    # pytest — services, ai (stubbed), routes (in-process HTTP)
-tools/
+script/
   trip_chat_tester.html     # Standalone browser test client for the AI chat SSE flow
 main.py                   # FastAPI app entrypoint
 Dockerfile                # Multi-stage build (uv-managed venv) for the API
