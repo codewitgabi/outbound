@@ -53,7 +53,7 @@ async def validation_exception_handler(
     )
 
     return _error_response(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         "Validation error",
         errors=errors,
     )
@@ -113,10 +113,10 @@ async def sqlalchemy_integrity_error_handler(
         status_code = status.HTTP_409_CONFLICT
     elif "foreign key" in orig_str or "foreignkey" in orig_str:
         message = "Referenced record does not exist"
-        status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
     elif "not null" in orig_str or "notnull" in orig_str:
         message = "A required field is missing"
-        status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
     else:
         message = "Database constraint violation"
         status_code = status.HTTP_400_BAD_REQUEST
@@ -153,7 +153,7 @@ async def sqlalchemy_data_error_handler(
         extra={**_request_meta(request), "error_message": str(exc.orig)},
     )
     return _error_response(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
         "Invalid data for the requested operation.",
     )
 

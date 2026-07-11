@@ -42,13 +42,15 @@ class TripService:
         db.add(event)
         return event
 
-    async def _resolve_destinations(self, db: AsyncSession, iata_codes: list[str]) -> list[dict]:
+    async def _resolve_destinations(
+        self, db: AsyncSession, iata_codes: list[str]
+    ) -> list[dict]:
         destinations = []
         for code in iata_codes:
             location = await location_service.get_by_iata_code(db, code)
             if location is None:
                 raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
                     f"Unknown IATA code: {code!r}. Use the location search tool to find a valid one.",
                 )
             destinations.append(
@@ -60,7 +62,9 @@ class TripService:
             )
         return destinations
 
-    async def get_trip(self, db: AsyncSession, trip_id: uuid.UUID, user_id: uuid.UUID) -> Trip:
+    async def get_trip(
+        self, db: AsyncSession, trip_id: uuid.UUID, user_id: uuid.UUID
+    ) -> Trip:
         trip = await db.get(Trip, trip_id)
         if trip is None or trip.user_id != user_id:
             # Deliberately the same 404 for "missing" and "not yours" — don't leak existence.
@@ -68,7 +72,9 @@ class TripService:
         return trip
 
     async def list_trips(self, db: AsyncSession, user_id: uuid.UUID) -> list[Trip]:
-        stmt = select(Trip).where(Trip.user_id == user_id).order_by(Trip.created_at.desc())
+        stmt = (
+            select(Trip).where(Trip.user_id == user_id).order_by(Trip.created_at.desc())
+        )
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
@@ -87,36 +93,54 @@ class TripService:
         pulled fresh from the DB rather than trusted from in-memory state."""
         stmt = (
             select(TripEvent)
-            .where(TripEvent.trip_id == trip_id, TripEvent.event_type == TripEventType.CHAT_MESSAGE)
+            .where(
+                TripEvent.trip_id == trip_id,
+                TripEvent.event_type == TripEventType.CHAT_MESSAGE,
+            )
             .order_by(TripEvent.created_at.desc())
             .limit(limit)
         )
         result = await db.execute(stmt)
         events = list(result.scalars().all())
         events.reverse()
-        return [{"role": e.payload["role"], "content": e.payload["content"]} for e in events]
+        return [
+            {"role": e.payload["role"], "content": e.payload["content"]} for e in events
+        ]
 
-    async def update_trip_fields(self, db: AsyncSession, trip: Trip, fields: dict) -> Trip:
+    async def update_trip_fields(
+        self, db: AsyncSession, trip: Trip, fields: dict
+    ) -> Trip:
         """Applies a partial field update. Re-validates business rules regardless of
         whether `fields` already passed Pydantic validation upstream (guard.txt: schema
         conformance isn't semantic correctness — never trust a single validation pass
         for anything that writes to the database).
         """
         if "destinations" in fields and fields["destinations"] is not None:
-            fields["destinations"] = await self._resolve_destinations(db, fields["destinations"])
+            fields["destinations"] = await self._resolve_destinations(
+                db, fields["destinations"]
+            )
 
         merged_start = fields.get("start_date", trip.start_date)
         merged_end = fields.get("end_date", trip.end_date)
         if merged_start and merged_end and merged_end < merged_start:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY, "end_date must be on or after start_date"
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "end_date must be on or after start_date",
             )
 
-        if "travelers" in fields and fields["travelers"] is not None and fields["travelers"] < 1:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "travelers must be >= 1")
+        if (
+            "travelers" in fields
+            and fields["travelers"] is not None
+            and fields["travelers"] < 1
+        ):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "travelers must be >= 1"
+            )
 
         if "budget" in fields and fields["budget"] is not None and fields["budget"] < 0:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "budget must be >= 0")
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "budget must be >= 0"
+            )
 
         applied = {}
         for field, value in fields.items():
