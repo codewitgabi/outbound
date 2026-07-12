@@ -10,6 +10,9 @@ from api.database import get_db
 from api.v1.models.user import User
 from api.v1.services.auth import auth_service
 from api.v1.utils.jwt_tokens import decode_token
+from api.v1.utils.logger import get_logger
+
+logger = get_logger("auth_dependency")
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -24,24 +27,49 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+    # The central exception handler logs every HTTPException that reaches it,
+    # but only with the generic "Could not validate credentials" message —
+    # the specific reason below would otherwise be lost. Logged here instead
+    # so failures are actually distinguishable (expired vs malformed vs
+    # revoked vs deleted user), not just a single opaque 401.
     try:
         payload = decode_token(token)
-    except jwt.PyJWTError:
+    except jwt.PyJWTError as exc:
+        logger.warning(
+            "Rejected access token: token decode failed",
+            extra={"error_type": type(exc).__name__, "error_message": str(exc)},
+        )
         raise credentials_error
 
     if payload.get("type") != "access":
+        logger.warning(
+            "Rejected access token: wrong token type",
+            extra={"token_type": payload.get("type")},
+        )
         raise credentials_error
 
     try:
         user_id = uuid.UUID(payload.get("sub", ""))
-    except ValueError:
+    except ValueError as exc:
+        logger.warning(
+            "Rejected access token: malformed subject claim",
+            extra={"error_message": str(exc)},
+        )
         raise credentials_error
 
     if await auth_service.is_token_revoked(db, payload["jti"]):
+        logger.warning(
+            "Rejected access token: token has been revoked",
+            extra={"user_id": str(user_id), "jti": payload["jti"]},
+        )
         raise credentials_error
 
     user = await db.get(User, user_id)
     if user is None:
+        logger.warning(
+            "Rejected access token: subject user no longer exists",
+            extra={"user_id": str(user_id)},
+        )
         raise credentials_error
 
     return user

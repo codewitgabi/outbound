@@ -256,7 +256,15 @@ class AIEngine:
                 continue
             try:
                 arguments = json.loads(tc.function.arguments) if tc.function.arguments else {}
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as exc:
+                logger.warning(
+                    "OpenAI returned malformed tool-call arguments",
+                    extra={
+                        "tool_name": tc.function.name,
+                        "raw_arguments": tc.function.arguments,
+                        "error_message": str(exc),
+                    },
+                )
                 arguments = {"_raw": tc.function.arguments, "_error": "invalid_json"}
             tool_calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=arguments))
 

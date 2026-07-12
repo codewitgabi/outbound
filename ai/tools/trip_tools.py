@@ -10,6 +10,9 @@ from api.v1.models.trip import Trip, TripStatus
 from api.v1.services.location import location_service
 from api.v1.services.trip import trip_service
 from api.v1.services.trip_proposal import trip_proposal_service
+from api.v1.utils.logger import get_logger
+
+logger = get_logger("trip_tools")
 
 
 def _has_necessary_fields(trip: Trip) -> bool:
@@ -60,7 +63,15 @@ async def _confirm_proposal_handler(
     raw_proposal_id = arguments.get("proposal_id")
     try:
         proposal_id = uuid.UUID(str(raw_proposal_id))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        logger.warning(
+            "confirm_proposal called with an invalid proposal_id",
+            extra={
+                "trip_id": str(trip_id),
+                "raw_proposal_id": raw_proposal_id,
+                "error_type": type(exc).__name__,
+            },
+        )
         return {"error": f"Invalid proposal_id: {raw_proposal_id!r}"}
 
     trip = await trip_proposal_service.confirm_proposal(db, trip_id, proposal_id, user_id)
@@ -90,6 +101,15 @@ async def _confirm_proposal_handler(
             result["itinerary_generated"] = True
             result["itinerary_summary"] = summary
         except AIEngineError as exc:
+            logger.error(
+                "Itinerary generation failed after confirm_proposal",
+                extra={
+                    "trip_id": str(trip.id),
+                    "error_type": type(exc).__name__,
+                    "error_message": str(exc),
+                },
+                exc_info=True,
+            )
             result["itinerary_generated"] = False
             result["itinerary_error"] = str(exc)
 
@@ -107,6 +127,14 @@ async def _start_booking_handler(
     try:
         trip = await trip_service.transition_status(db, trip, TripStatus.BOOKING)
     except HTTPException as exc:
+        logger.warning(
+            "start_booking rejected an invalid status transition",
+            extra={
+                "trip_id": str(trip.id),
+                "from_status": trip.status.value,
+                "detail": exc.detail,
+            },
+        )
         return {"error": exc.detail}
     return {"status": "booking_started", "trip_id": str(trip.id), "trip_status": trip.status.value}
 
@@ -117,7 +145,15 @@ async def _reject_proposal_handler(
     raw_proposal_id = arguments.get("proposal_id")
     try:
         proposal_id = uuid.UUID(str(raw_proposal_id))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        logger.warning(
+            "reject_proposal called with an invalid proposal_id",
+            extra={
+                "trip_id": str(trip_id),
+                "raw_proposal_id": raw_proposal_id,
+                "error_type": type(exc).__name__,
+            },
+        )
         return {"error": f"Invalid proposal_id: {raw_proposal_id!r}"}
 
     proposal = await trip_proposal_service.reject_proposal(db, trip_id, proposal_id, user_id)

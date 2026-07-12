@@ -13,6 +13,9 @@ from api.v1.models.trip_event import TripEventType
 from api.v1.models.user import User
 from api.v1.services.trip import trip_service
 from api.v1.services.trip_proposal import trip_proposal_service
+from api.v1.utils.logger import get_logger
+
+logger = get_logger("orchestrator")
 
 MAX_TOOL_ITERATIONS = 6
 
@@ -111,6 +114,19 @@ async def run_trip_chat(
                 history, TRIP_AGENT_TOOLS, system_instruction=system_instruction
             )
         except AIEngineError as exc:
+            # Root cause (which provider failed and why) is already logged
+            # inside ai_engine itself — this adds the trip/user correlation
+            # that log site can't see.
+            logger.error(
+                "Chat turn aborted — both AI providers unavailable",
+                extra={
+                    "trip_id": str(trip.id),
+                    "user_id": str(user.id),
+                    "iteration": iteration + 1,
+                    "error_message": str(exc),
+                },
+                exc_info=True,
+            )
             yield _sse("error", {"code": "ai_unavailable", "message": str(exc)})
             yield _sse("done", {})
             return
@@ -153,6 +169,19 @@ async def run_trip_chat(
                 except (
                     Exception
                 ) as exc:  # noqa: BLE001 — a tool failure must not crash the loop
+                    logger.error(
+                        "Tool handler raised — this is the actual failure point, "
+                        "not just the model's tool_result view of it",
+                        extra={
+                            "trip_id": str(trip.id),
+                            "user_id": str(user.id),
+                            "tool_name": tc.name,
+                            "tool_arguments": tc.arguments,
+                            "error_type": type(exc).__name__,
+                            "error_message": str(exc),
+                        },
+                        exc_info=True,
+                    )
                     tool_output = {"error": str(exc)}
 
             await trip_service.log_event(
