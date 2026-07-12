@@ -1,11 +1,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_db
 from api.response import SuccessResponse, success_response
-from api.v1.dependencies.auth import CurrentUser, oauth2_scheme
+from api.v1.dependencies.auth import CurrentUser, bearer_scheme
 from api.v1.schemas.auth import LoginRequest, SignupRequest, TokenResponse, UserResponse
 from api.v1.services.auth import auth_service
 
@@ -52,7 +53,7 @@ async def login(payload: LoginRequest, db: Annotated[AsyncSession, Depends(get_d
 async def logout(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
-    token: Annotated[str, Depends(oauth2_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
 ):
-    await auth_service.revoke_token(db, token)
+    await auth_service.revoke_token(db, credentials.credentials)
     return success_response(message="Logged out successfully")

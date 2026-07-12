@@ -3,7 +3,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_db
@@ -14,13 +14,17 @@ from api.v1.utils.logger import get_logger
 
 logger = get_logger("auth_dependency")
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+# HTTPBearer (not OAuth2PasswordBearer) so Swagger's "Authorize" dialog just
+# asks for the bearer token itself — no username/password/client_id form,
+# since we don't implement the OAuth2 password grant those fields imply.
+bearer_scheme = HTTPBearer(scheme_name="BearerAuth", description="Paste your access token.")
 
 
 async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
+    token = credentials.credentials
     credentials_error = HTTPException(
         status.HTTP_401_UNAUTHORIZED,
         "Could not validate credentials",
